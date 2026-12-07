@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Batalha Booleana</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at top,#1e1b4b,#0f172a 60%);color:#e2e8f0;font-family:system-ui,Segoe UI,Roboto,sans-serif;overflow-x:hidden}
+.card{width:min(560px,94vw);background:#1e293b;border-radius:20px;padding:28px;box-shadow:0 20px 50px #0008;text-align:center;margin:16px 0}
+h1{margin:0 0 4px;font-size:1.8rem}
+.sub{color:#94a3b8;margin-bottom:14px;font-size:.95rem}
+.hud{display:flex;justify-content:space-between;font-weight:600;margin-bottom:12px}
+.bar{height:10px;background:#334155;border-radius:99px;overflow:hidden;margin-bottom:22px}
+#fill{height:100%;width:100%;background:#22c55e}
+#expr{font-family:ui-monospace,Consolas,monospace;font-size:clamp(1.3rem,5vw,2rem);background:#0f172a;border-radius:14px;padding:26px 12px;margin-bottom:20px;word-break:break-word}
+.btns{display:flex;gap:12px}
+button{border:0;border-radius:14px;padding:16px;font-size:1.1rem;font-weight:700;cursor:pointer;color:#fff;transition:transform .12s,box-shadow .12s,filter .12s;box-shadow:0 5px 0 #0006}
+button:hover{filter:brightness(1.12);transform:translateY(-2px)}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 #0006}
+#bt,#bf{flex:1}
+#bt{background:linear-gradient(#22c55e,#15803d)}
+#bf{background:linear-gradient(#ef4444,#b91c1c)}
+#start{background:linear-gradient(#818cf8,#4f46e5);width:100%}
+#restart{background:linear-gradient(#64748b,#334155);width:100%;margin-top:14px;padding:10px;font-size:.95rem}
+.diff{display:flex;gap:8px;justify-content:center;margin-bottom:16px}
+.diff button{padding:8px 14px;font-size:.9rem;background:#334155;box-shadow:none;border-radius:99px}
+.diff button.on{background:#6366f1}
+#msg{min-height:1.6em;margin-top:16px;font-weight:600}
+.ok{color:#4ade80}.err{color:#f87171}
+.help{font-size:.85rem;color:#94a3b8;margin-top:14px;text-align:left;background:#0f172a;border-radius:12px;padding:12px}
+.hide{display:none}
+.shake{animation:sh .3s}
+.pop{animation:pop .45s}
+.lvlup{animation:lv .9s}
+@keyframes sh{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+@keyframes pop{40%{transform:scale(1.07);box-shadow:0 0 0 4px #22c55e}}
+@keyframes lv{30%{transform:scale(1.04);box-shadow:0 0 40px 6px #facc15}}
+.conf{position:fixed;top:-12px;width:10px;height:14px;z-index:9;pointer-events:none;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg);opacity:.8}}
+</style>
+</head>
+<body>
+<div class="card" id="card">
+<h1>⚔️ Batalha Booleana</h1>
+<div class="sub">Resolva as expressões com <b>&amp;&amp;</b>, <b>||</b> e <b>!</b> antes que o tempo acabe!</div>
+<div class="diff" id="diff">
+<button data-d="0">😊 Fácil</button><button data-d="1" class="on">😐 Médio</button><button data-d="2">😈 Difícil</button>
+</div>
+<div class="hud"><span>❤️ <span id="lives">3</span></span><span>Fase <span id="lvl">1</span></span><span>Pontos <span id="score">0</span></span><span>🏆 <span id="best">0</span></span></div>
+<div class="bar"><div id="fill"></div></div>
+<div id="expr">Pronto para lutar?</div>
+<div class="btns hide" id="btns"><button id="bt">✔ true (V)</button><button id="bf">✘ false (F)</button></div>
+<button id="start">▶ Começar</button>
+<button id="restart" class="hide">🔄 Reiniciar</button>
+<div id="msg"></div>
+<div class="help"><b>Regras:</b> <code>&amp;&amp;</code> (E) só é true se os dois forem true · <code>||</code> (OU) é true se ao menos um for true · <code>!</code> (NÃO) inverte o valor. Teclas: <b>V</b> = true, <b>F</b> = false. A cada 5 acertos sobe de fase: expressões maiores e menos tempo. A dificuldade muda o tamanho das expressões e o tempo.</div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+let score=0,lives=3,level=1,hits=0,cur=null,tLeft=0,tMax=10,timer=null,playing=false,diff=1;
+let best=0;
+try{best=+localStorage.getItem('bb_best')||0}catch(e){}
+$('best').textContent=best;
+let ctx=null;
+function tone(f,d,when,type){try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();const t=ctx.currentTime+(when||0),o=ctx.createOscillator(),g=ctx.createGain();o.type=type||'sine';o.frequency.value=f;g.gain.setValueAtTime(.08,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+d)}catch(e){}}
+function winSound(){[523,659,784,1047].forEach((f,i)=>tone(f,.18,i*.1,'triangle'))}
+function confetti(n){const c=['#facc15','#22c55e','#38bdf8','#f472b6','#a78bfa'];for(let i=0;i<n;i++){const e=document.createElement('div');e.className='conf';e.style.left=Math.random()*100+'vw';e.style.background=c[i%c.length];e.style.animationDuration=(1.4+Math.random()*1.6)+'s';e.style.animationDelay=Math.random()*.4+'s';document.body.appendChild(e);setTimeout(()=>e.remove(),3500)}}
+function anim(cls){const k=$('card');k.classList.remove('shake','pop','lvlup');void k.offsetWidth;k.classList.add(cls)}
+function wrap(x){return x.s.includes(' ')?'('+x.s+')':x.s}
+function gen(d,top){
+  if(d<=0||(!top&&Math.random()<.2)){const v=Math.random()<.5;return{s:String(v),v}}
+  if(Math.random()<.25){const a=gen(d-1,false);return{s:'!'+wrap(a),v:!a.v}}
+  const a=gen(d-1,false),b=gen(d-1,false),and=Math.random()<.5;
+  return{s:wrap(a)+(and?' && ':' || ')+wrap(b),v:and?(a.v&&b.v):(a.v||b.v)};
+}
+function next(){
+  const depth=Math.max(1,Math.min(1+Math.floor((level-1)/2)+(diff-1),5));
+  cur=gen(depth,true);
+  $('expr').textContent=cur.s;
+  const base=[13,10,7][diff],min=[5,3.5,2.5][diff];
+  tMax=Math.max(min,base-(level-1)*0.8);tLeft=tMax;
+  clearInterval(timer);
+  timer=setInterval(()=>{tLeft-=.05;draw();if(tLeft<=0){clearInterval(timer);miss('⏰ Tempo esgotado! Era '+cur.v)}},50);
+}
+function draw(){
+  const p=Math.max(0,tLeft/tMax)*100,f=$('fill');
+  f.style.width=p+'%';f.style.background=p>50?'#22c55e':p>25?'#eab308':'#ef4444';
+}
+function hud(){$('lives').textContent=lives;$('lvl').textContent=level;$('score').textContent=score;$('best').textContent=best}
+function answer(v){
+  if(!playing)return;
+  clearInterval(timer);
+  if(v===cur.v){
+    const bonus=Math.ceil(tLeft*2);score+=10+bonus;hits++;
+    $('msg').className='ok';$('msg').textContent='✅ Acertou! +'+(10+bonus);
+    if(hits%5===0){level++;$('msg').textContent+=' · Fase '+level+'! 🎉';anim('lvlup');winSound();confetti(70)}
+    else{anim('pop');tone(660,.12)}
+    if(score>best){best=score;try{localStorage.setItem('bb_best',best)}catch(e){}}
+    hud();setTimeout(()=>playing&&next(),hits%5===0?900:450);
+  }else miss('❌ Errou! Era '+cur.v);
+}
+function miss(t){
+  lives--;tone(180,.3,0,'sawtooth');hud();
+  $('msg').className='err';$('msg').textContent=t;anim('shake');
+  if(lives<=0){end()}else setTimeout(()=>playing&&next(),900);
+}
+function end(){
+  playing=false;clearInterval(timer);
+  $('btns').classList.add('hide');$('start').classList.remove('hide');$('start').textContent='▶ Jogar de novo';$('restart').classList.add('hide');
+  $('expr').textContent='Fim de jogo! Pontos: '+score;
+  const rec=score>0&&score>=best;
+  $('msg').className=rec?'ok':'err';$('msg').textContent=rec?'🏆 Novo recorde!':'Tente de novo!';
+  if(rec){winSound();confetti(90)}
+}
+function start(){
+  score=0;lives=3;level=1;hits=0;playing=true;hud();
+  $('msg').textContent='';$('btns').classList.remove('hide');$('start').classList.add('hide');$('restart').classList.remove('hide');next();
+}
+document.querySelectorAll('#diff button').forEach(b=>b.onclick=()=>{
+  diff=+b.dataset.d;document.querySelectorAll('#diff button').forEach(x=>x.classList.toggle('on',x===b));
+  if(playing)start();
+});
+$('start').onclick=start;
+$('restart').onclick=start;
+$('bt').onclick=()=>answer(true);
+$('bf').onclick=()=>answer(false);
+document.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k==='v')answer(true);else if(k==='f')answer(false)});
+</script>
+</body>
+</html>
